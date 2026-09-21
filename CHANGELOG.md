@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0 - 2026-09-21
+
+- Add sequence-wide union cropping to transparent GIF export.
+- Pad the union foreground and produce a stable dynamic 1:1 canvas.
+- Keep one crop for every frame to prevent widget placement jitter.
+
 ## 1.0.0 - 2026-08-28
 
 - Add edge-connected first-frame green normalization.

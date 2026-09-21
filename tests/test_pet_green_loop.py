@@ -67,3 +67,32 @@ def test_normalizer_composites_rgba_instead_of_revealing_hidden_rgb(tmp_path):
     assert torch.allclose(output[0, 0, 0], torch.tensor((0.0, 1.0, 0.0)))
     assert torch.allclose(output[0, 32, 32], torch.tensor((0.8, 0.2, 0.1)), atol=0.005)
     assert float(output[0, 19, 22, 1]) > 0.5
+
+
+def test_square_union_crop_uses_one_stable_box_with_padding(tmp_path):
+    module = load_module(tmp_path)
+    frames = []
+    for left in (20, 24, 28):
+        frame = np.zeros((80, 100, 4), dtype=np.uint8)
+        frame[20:60, left:left + 30] = (200, 50, 20, 255)
+        frames.append(frame)
+    cropped = module._square_union_crop(frames, alpha_threshold=96, padding_percent=10.0)
+    # Union bounds are x=20..58 and y=20..60: 40px square + 4px per side.
+    assert [frame.shape for frame in cropped] == [(48, 48, 4)] * 3
+    assert np.all(cropped[0][:4, :, 3] == 0)
+    assert np.all(cropped[-1][:, -4:, 3] == 0)
+
+
+def test_gif_auto_crop_exports_dynamic_square_canvas(tmp_path):
+    module = load_module(tmp_path)
+    result = module.PetChromaKeyClosedLoopGIF().key_and_save_gif(
+        sample_frames(), "test/cropped", 24.0, "#00FF00", 0.16, 0.08,
+        0.90, 96, False, True, 8.0,
+    )
+    preview, mask, saved = result["result"]
+    assert preview.shape[1] == preview.shape[2]
+    assert preview.shape[1] < 64
+    assert mask.shape[1:] == preview.shape[1:3]
+    gif = Image.open(saved)
+    assert gif.size[0] == gif.size[1] == preview.shape[1]
+    assert gif.n_frames == 5

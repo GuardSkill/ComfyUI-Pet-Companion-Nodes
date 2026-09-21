@@ -19,6 +19,20 @@ Processes an `IMAGE` batch as a video sequence:
 - lossless animated RGBA WebP export;
 - checkerboard preview, foreground mask, and saved output path.
 
+### Pet / Chroma Key + Transparent GIF
+
+Exports a transparent animated GIF and can automatically crop the entire
+animation around the union of all foreground pixels. The crop is calculated
+once for the complete sequence, padded, and made square, so the pet does not
+jump or resize between frames. Recommended product setting:
+
+- `auto_crop_square`: enabled
+- `padding_percent`: `8.0` (increase to `10–12` for larger motion)
+
+Each action may produce a different pixel resolution, but every result remains
+1:1 and keeps a stable canvas throughout the animation. Clients should scale
+the complete GIF into the widget box without applying an additional crop.
+
 ## Installation
 
 Install from ComfyUI Manager/Registry, or clone into `ComfyUI/custom_nodes`:

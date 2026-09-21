@@ -83,6 +83,61 @@ def _safe_prefix(value: str) -> tuple[Path, str]:
     return Path(*parts[:-1]), parts[-1]
 
 
+def _square_union_crop(
+    frames: list[np.ndarray],
+    alpha_threshold: int,
+    padding_percent: float,
+) -> list[np.ndarray]:
+    """Crop an RGBA sequence once around its union matte and pad to 1:1.
+
+    A single union box is deliberately shared by every frame. Per-frame crops
+    make an otherwise stable pet jump and resize when composited into a widget.
+    The output may extend beyond the source canvas; those areas remain fully
+    transparent so edge-touching ears and tails still receive safety padding.
+    """
+    if not frames:
+        return frames
+    height, width = frames[0].shape[:2]
+    if any(frame.shape[:2] != (height, width) or frame.shape[-1] != 4 for frame in frames):
+        raise ValueError("all RGBA frames must share one canvas size")
+
+    union = np.zeros((height, width), dtype=bool)
+    for frame in frames:
+        union |= frame[..., 3] >= alpha_threshold
+    ys, xs = np.nonzero(union)
+    if not len(xs):
+        return frames
+
+    left, right = int(xs.min()), int(xs.max()) + 1
+    top, bottom = int(ys.min()), int(ys.max()) + 1
+    content_side = max(right - left, bottom - top)
+    padding = max(1, int(np.ceil(content_side * padding_percent / 100.0)))
+    side = content_side + 2 * padding
+    center_x = (left + right) / 2.0
+    center_y = (top + bottom) / 2.0
+    source_left = int(np.floor(center_x - side / 2.0))
+    source_top = int(np.floor(center_y - side / 2.0))
+    source_right = source_left + side
+    source_bottom = source_top + side
+
+    copy_left = max(0, source_left)
+    copy_top = max(0, source_top)
+    copy_right = min(width, source_right)
+    copy_bottom = min(height, source_bottom)
+    target_left = copy_left - source_left
+    target_top = copy_top - source_top
+
+    cropped = []
+    for frame in frames:
+        output = np.zeros((side, side, 4), dtype=np.uint8)
+        output[
+            target_top : target_top + (copy_bottom - copy_top),
+            target_left : target_left + (copy_right - copy_left),
+        ] = frame[copy_top:copy_bottom, copy_left:copy_right]
+        cropped.append(output)
+    return cropped
+
+
 class PetNormalizeGreenFirstFrame:
     @classmethod
     def INPUT_TYPES(cls):
@@ -220,6 +275,8 @@ class PetChromaKeyClosedLoopGIF:
                 "despill": ("FLOAT", {"default": 0.90, "min": 0.0, "max": 1.0, "step": 0.05}),
                 "alpha_threshold": ("INT", {"default": 96, "min": 1, "max": 254, "step": 1}),
                 "close_loop": ("BOOLEAN", {"default": False}),
+                "auto_crop_square": ("BOOLEAN", {"default": True}),
+                "padding_percent": ("FLOAT", {"default": 8.0, "min": 0.0, "max": 40.0, "step": 0.5}),
             }
         }
 
@@ -229,26 +286,35 @@ class PetChromaKeyClosedLoopGIF:
     CATEGORY = "Pet Companion/Green Screen"
     OUTPUT_NODE = True
 
-    def key_and_save_gif(self, images, filename_prefix, fps, key_color, similarity, smoothness, despill, alpha_threshold, close_loop):
+    def key_and_save_gif(
+        self, images, filename_prefix, fps, key_color, similarity, smoothness,
+        despill, alpha_threshold, close_loop, auto_crop_square=True,
+        padding_percent=8.0,
+    ):
         frames = _rgb8(images)
         if len(frames) < 2:
             raise ValueError("At least two video frames are required")
         key = _parse_hex(key_color)
         rgba_frames = []
-        previews = []
-        masks = []
         for frame in frames:
             rgb, alpha = _alpha_and_despill(frame, key, similarity, smoothness, despill)
             rgba_frames.append(np.dstack((np.round(rgb * 255.0).astype(np.uint8), np.round(alpha * 255.0).astype(np.uint8))))
+
+        if close_loop:
+            rgba_frames[-1] = rgba_frames[0].copy()
+
+        if auto_crop_square:
+            rgba_frames = _square_union_crop(rgba_frames, alpha_threshold, padding_percent)
+
+        previews = []
+        masks = []
+        for frame in rgba_frames:
+            rgb = frame[..., :3].astype(np.float32) / 255.0
+            alpha = frame[..., 3].astype(np.float32) / 255.0
             masks.append(alpha)
             yy, xx = np.indices(alpha.shape)
             checker = np.where(((xx // 16 + yy // 16) % 2)[..., None] == 0, 0.18, 0.32).astype(np.float32)
             previews.append(rgb * alpha[..., None] + checker * (1.0 - alpha[..., None]))
-
-        if close_loop:
-            rgba_frames[-1] = rgba_frames[0].copy()
-            previews[-1] = previews[0].copy()
-            masks[-1] = masks[0].copy()
 
         subfolder, stem = _safe_prefix(filename_prefix)
         target_dir = Path(folder_paths.get_output_directory()) / subfolder
