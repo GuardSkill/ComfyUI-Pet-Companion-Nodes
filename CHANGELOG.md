@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1 - 2026-09-21
+
+- Set the default union-crop safety margin to 3.5% for tighter widget placement.
+
 ## 1.1.0 - 2026-09-21
 
 - Add sequence-wide union cropping to transparent GIF export.

@@ -27,7 +27,7 @@ once for the complete sequence, padded, and made square, so the pet does not
 jump or resize between frames. Recommended product setting:
 
 - `auto_crop_square`: enabled
-- `padding_percent`: `8.0` (increase to `10–12` for larger motion)
+- `padding_percent`: `3.5` (measured against the union of all animation frames)
 
 Each action may produce a different pixel resolution, but every result remains
 1:1 and keeps a stable canvas throughout the animation. Clients should scale

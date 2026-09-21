@@ -276,7 +276,7 @@ class PetChromaKeyClosedLoopGIF:
                 "alpha_threshold": ("INT", {"default": 96, "min": 1, "max": 254, "step": 1}),
                 "close_loop": ("BOOLEAN", {"default": False}),
                 "auto_crop_square": ("BOOLEAN", {"default": True}),
-                "padding_percent": ("FLOAT", {"default": 8.0, "min": 0.0, "max": 40.0, "step": 0.5}),
+                "padding_percent": ("FLOAT", {"default": 3.5, "min": 0.0, "max": 40.0, "step": 0.5}),
             }
         }
 
@@ -289,7 +289,7 @@ class PetChromaKeyClosedLoopGIF:
     def key_and_save_gif(
         self, images, filename_prefix, fps, key_color, similarity, smoothness,
         despill, alpha_threshold, close_loop, auto_crop_square=True,
-        padding_percent=8.0,
+        padding_percent=3.5,
     ):
         frames = _rgb8(images)
         if len(frames) < 2:

@@ -87,7 +87,7 @@ def test_gif_auto_crop_exports_dynamic_square_canvas(tmp_path):
     module = load_module(tmp_path)
     result = module.PetChromaKeyClosedLoopGIF().key_and_save_gif(
         sample_frames(), "test/cropped", 24.0, "#00FF00", 0.16, 0.08,
-        0.90, 96, False, True, 8.0,
+        0.90, 96, False, True, 3.5,
     )
     preview, mask, saved = result["result"]
     assert preview.shape[1] == preview.shape[2]

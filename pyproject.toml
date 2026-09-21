@@ -1,7 +1,7 @@
 [project]
 name = "pet-companion-nodes"
 description = "Green-screen cleanup, chroma keying, despill, transparent GIF/WebP export, and stable dynamic square cropping for ComfyUI."
-version = "1.1.0"
+version = "1.1.1"
 requires-python = ">=3.9"
 dependencies = [
   "numpy>=1.24",
